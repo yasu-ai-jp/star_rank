@@ -1,0 +1,3 @@
+# One GitHub login per line. Text after '#' is a comment.
+# 1行に1つ、GitHub のログイン名。# から後は注。
+octocat

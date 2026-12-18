@@ -1,0 +1,3 @@
+# Windows release file: link the C runtime into the program, so that the Visual C++ redistributable is not needed on the machine
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

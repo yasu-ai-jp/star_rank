@@ -1,0 +1,33 @@
+[package]
+name = "star_rank"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Rank GitHub accounts by the total stars of their own public repositories (JSON, HTML, Markdown)"
+readme = "README.md"
+keywords = ["github", "stars", "ranking"]
+categories = ["command-line-utilities"]
+
+[lib]
+name = "star_rank"
+path = "src/lib.rs"
+
+[[bin]]
+name = "star_rank"
+path = "src/main.rs"
+
+[dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+libc = "0.2"
+unicode-normalization = "0.1"
+caseless = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+same-file = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

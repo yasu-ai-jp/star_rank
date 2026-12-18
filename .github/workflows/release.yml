@@ -1,0 +1,81 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      # the tag must be `v` plus the version of Cargo.toml (a bare `v` or a tag that does not match stops the run before anything is built)
+      - name: tag matches the version
+        run: |
+          V="$(cargo pkgid --locked | sed 's/.*[#@]//')"
+          test -n "$V"
+          test "$GITHUB_REF" = "refs/tags/v$V"
+      - run: cargo test --locked
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+            asset: star_rank-macos-arm64
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            asset: star_rank-macos-x86_64
+          # built on the older Ubuntu LTS on purpose: the file may need up to the glibc of the machine that built it (2.35 here)
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            asset: star_rank-linux-x86_64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: star_rank-windows-x86_64.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo test --locked --target ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Name the binary (unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: cp "target/${{ matrix.target }}/release/star_rank" "${{ matrix.asset }}"
+      - name: Name the binary (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Copy-Item "target/${{ matrix.target }}/release/star_rank.exe" "${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release with the four files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            dist/star_rank-macos-arm64 \
+            dist/star_rank-macos-x86_64 \
+            dist/star_rank-linux-x86_64 \
+            dist/star_rank-windows-x86_64.exe
